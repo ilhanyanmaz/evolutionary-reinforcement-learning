@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evrimsel Pekiştirmeli Öğrenme (Python ERL) — Canlı Simülatör</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --content: #0b1120;
+      --border: #334155;
+      --fg: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --success: #22c55e;
+      --error: #ef4444;
+      --chart1: #38bdf8;
+      --chart2: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.5;
+    }
+    .container { max-width: 1260px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .header-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: 20px; }
+    h2, h3 { margin: 0; font-size: 16px; }
+    .muted { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: var(--content); border: 1px solid var(--border); }
+    .pill-py { border-color: rgba(16,185,129,0.5); color: #6ee7b7; }
+    .dot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+    .controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--content); color: var(--fg); font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    button:hover:not(:disabled) { opacity: 0.9; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.success { background: var(--success); border-color: var(--success); color: #052e16; }
+    .select-group { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--muted); }
+    select { background: var(--content); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 12px; }
+    .narration { margin-top: 12px; padding: 12px; border-radius: 8px; background: var(--content); border: 1px solid var(--border); font-size: 13px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+    .grid-bottom { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; }
+    @media (max-width: 960px) { .grid-bottom { grid-template-columns: 1fr; } }
+    .stats-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; text-align: center; }
+    .stat-box { background: var(--content); border: 1px solid var(--border); border-radius: 8px; padding: 8px 4px; }
+    .stat-label { font-size: 11px; color: var(--muted); }
+    .stat-val { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .canvas-wrap { display: flex; justify-content: center; }
+    canvas { border-radius: 8px; border: 1px solid var(--border); max-width: 100%; }
+    .gene-bar-wrap { margin-bottom: 8px; font-size: 12px; }
+    .gene-bar-head { display: flex; justify-content: space-between; margin-bottom: 3px; }
+    .gene-track { height: 6px; border-radius: 999px; background: var(--content); border: 1px solid var(--border); overflow: hidden; }
+    .gene-fill { height: 100%; background: var(--chart2); transition: width 0.2s; }
+    .ga-table-wrap { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--content); overflow: hidden; }
+    .ga-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .ga-table th, .ga-table td { padding: 5px 8px; text-align: right; border-bottom: 1px solid rgba(51,65,85,0.55); }
+    .ga-table th:first-child, .ga-table td:first-child { text-align: left; }
+    .ga-table th { color: var(--muted); font-weight: 600; background: rgba(30,41,59,0.55); }
+    .ga-table tr:last-child td { border-bottom: none; }
+    .ga-table tr.best-row { background: rgba(16,185,129,0.14); color: #ecfdf5; font-weight: 700; }
+    .ga-table tr.best-row td:first-child { color: var(--chart2); }
+    .ga-table-empty { padding: 8px 10px; font-size: 12px; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card header-row">
+      <div>
+        <h1>Evrimsel Pekiştirmeli Öğrenme (Python ERL) — Canlı Simülatör</h1>
+        <p class="muted" id="configSubtitle">Tüm algoritma hesaplamaları Python çekirdeğinde (config.py + q_learning.py + genetic_algorithm.py) çalışmaktadır.</p>
+      </div>
+      <div class="legend">
+        <span class="pill pill-py" id="pyConfigBadge">Python Motoru Aktif</span>
+        <span class="pill"><span class="dot" style="background:var(--chart1)"></span> Başlangıç (S)</span>
+        <span class="pill"><span class="dot" style="background:var(--success)"></span> Hedef +100 (G)</span>
+        <span class="pill"><span class="dot" style="background:var(--error)"></span> Tuzak -35 (X)</span>
+        <span class="pill"><span class="dot" style="background:var(--muted)"></span> Duvar (#)</span>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="controls">
+        <div class="btn-group">
+          <button id="btnEvolve" class="primary">1. Evrimi Çalıştır (GA)</button>
+          <button id="btnRace" class="success">2. Yan Yana Yarıştır</button>
+          <button id="btnPause" disabled>Duraklat</button>
+          <button id="btnStepEp">Tek Bölüm İlerle</button>
+          <button id="btnReset">Sıfırla</button>
+        </div>
+        <div class="select-group">
+          <label>Harita:
+            <select id="mapSelect">
+              <option value="train_maze">Eğitim 1: Labirent</option>
+              <option value="train_gauntlet">Eğitim 2: Tuzaklı Geçit</option>
+              <option value="test_heldout">Test: Görülmemiş Harita (Held-Out)</option>
+            </select>
+          </label>
+          <label>Hız:
+            <select id="speedSelect">
+              <option value="slow">Yavaş</option>
+              <option value="normal" selected>Normal</option>
+              <option value="fast">Hızlı</option>
+            </select>
+          </label>
+          <label>Katman:
+            <select id="overlaySelect">
+              <option value="policy" selected>Politika Okları (↑↓←→)</option>
+              <option value="qheat">Q-Isı Haritası</option>
+              <option value="potential">Potansiyel Pusulası Φ(s)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="narration">
+        <strong style="color:var(--primary)">Şu An Ne Oluyor?</strong>
+        <span id="narrationText">Önce <strong>"1. Evrimi Çalıştır (GA)"</strong> ile 8 nesillik Python genetik evrimini izleyin, ardından <strong>"2. Yan Yana Yarıştır"</strong> düğmesine basın.</span>
+      </div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="header-row">
+          <div>
+            <h2>Standart Q-Learning (Sıradan Ajan)</h2>
+            <p class="muted">Sabit parametreler (α=0.15, ε-decay=0.99), Φ(s)=0</p>
+          </div>
+          <span id="baseStatusBadge" class="pill">Hazır</span>
+        </div>
+        <div class="stats-5">
+          <div class="stat-box"><div class="stat-label">Bölüm</div><div id="baseEp" class="stat-val">0 / 140</div></div>
+          <div class="stat-box"><div class="stat-label">Başarı %</div><div id="baseWin" class="stat-val">0.0%</div></div>
+          <div class="stat-box"><div class="stat-label">Son Ödül</div><div id="baseRet" class="stat-val">-</div></div>
+          <div class="stat-box"><div class="stat-label">Adım</div><div id="baseSteps" class="stat-val">-</div></div>
+          <div class="stat-box"><div class="stat-label">Keşif (ε)</div><div id="baseEps" class="stat-val">1.00</div></div>
+        </div>
+        <div class="canvas-wrap"><canvas id="canvasBase" width="378" height="378"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="header-row">
+          <div>
+            <h2>Evrimsel Q-Learning (GA + Q-Learning)</h2>
+            <p id="erlSubtitle" class="muted">Henüz evrimleştirilmedi</p>
+          </div>
+          <span id="erlStatusBadge" class="pill">Hazır</span>
+        </div>
+        <div class="stats-5">
+          <div class="stat-box"><div class="stat-label">Bölüm</div><div id="erlEp" class="stat-val">0 / 140</div></div>
+          <div class="stat-box"><div class="stat-label">Başarı %</div><div id="erlWin" class="stat-val">0.0%</div></div>
+          <div class="stat-box"><div class="stat-label">Son Ödül</div><div id="erlRet" class="stat-val">-</div></div>
+          <div class="stat-box"><div class="stat-label">Adım</div><div id="erlSteps" class="stat-val">-</div></div>
+          <div class="stat-box"><div class="stat-label">Keşif (ε)</div><div id="erlEps" class="stat-val">1.00</div></div>
+        </div>
+        <div class="canvas-wrap"><canvas id="canvasErl" width="378" height="378"></canvas></div>
+      </div>
+    </section>
+
+    <section class="grid-bottom">
+      <div class="card">
+        <div class="header-row" style="margin-bottom:10px">
+          <div>
+            <h3>Canlı Öğrenme Eğrisi (Orijinal Ödül, 10-Bölüm Hareketli Ortalama)</h3>
+            <p class="muted">Mavi: Standart Q-Learning | Yeşil: Evrimsel Q-Learning</p>
+          </div>
+        </div>
+        <canvas id="canvasCurve" width="680" height="240" style="width:100%"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="header-row" style="margin-bottom:10px">
+          <div>
+            <h3>Genetik Algoritma Laboratuvarı</h3>
+            <p class="muted" id="gaMetaSubtitle">12 Birey × 8 Nesil</p>
+          </div>
+          <span id="gaGenBadge" class="pill">Nesil 0/8</span>
+        </div>
+        <div id="geneBars"></div>
+        <canvas id="canvasGa" width="440" height="135" style="width:100%; margin-top:8px"></canvas>
+        <div id="gaTableWrap" class="ga-table-wrap"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * Bu istemci betiği YALNIZCA sunum ve çizim görevini yürütür.
+     * Bütün RL / MDP / GA hesaplamaları Python sunucusunda çalışır.
+     */
+    const COLORS = {
+      bg: '#0b1120', border: '#334155', fg: '#f8fafc', muted: '#94a3b8',
+      success: '#22c55e', error: '#ef4444', chart1: '#38bdf8', chart2: '#10b981',
+    };
+
+    const el = {
+      btnEvolve: document.getElementById('btnEvolve'),
+      btnRace: document.getElementById('btnRace'),
+      btnPause: document.getElementById('btnPause'),
+      btnStepEp: document.getElementById('btnStepEp'),
+      btnReset: document.getElementById('btnReset'),
+      mapSelect: document.getElementById('mapSelect'),
+      speedSelect: document.getElementById('speedSelect'),
+      overlaySelect: document.getElementById('overlaySelect'),
+      narrationText: document.getElementById('narrationText'),
+      pyConfigBadge: document.getElementById('pyConfigBadge'),
+      gaMetaSubtitle: document.getElementById('gaMetaSubtitle'),
+      erlSubtitle: document.getElementById('erlSubtitle'),
+      gaGenBadge: document.getElementById('gaGenBadge'),
+      geneBars: document.getElementById('geneBars'),
+      gaTableWrap: document.getElementById('gaTableWrap'),
+      canvasBase: document.getElementById('canvasBase'),
+      canvasErl: document.getElementById('canvasErl'),
+      canvasCurve: document.getElementById('canvasCurve'),
+      canvasGa: document.getElementById('canvasGa'),
+      baseRefs: {
+        ep: document.getElementById('baseEp'), win: document.getElementById('baseWin'),
+        ret: document.getElementById('baseRet'), steps: document.getElementById('baseSteps'),
+        eps: document.getElementById('baseEps'), badge: document.getElementById('baseStatusBadge'),
+      },
+      erlRefs: {
+        ep: document.getElementById('erlEp'), win: document.getElementById('erlWin'),
+        ret: document.getElementById('erlRet'), steps: document.getElementById('erlSteps'),
+        eps: document.getElementById('erlEps'), badge: document.getElementById('erlStatusBadge'),
+      },
+    };
+
+    const uiState = {
+      snapshot: null,
+      gaRunning: false,
+      raceRunning: false,
+      paused: false,
+      timerId: null,
+      baseAnimStep: 0,
+      erlAnimStep: 0,
+    };
+
+    async function apiGet(path) {
+      const res = await fetch(path);
+      return res.json();
+    }
+
+    async function apiPost(path, body = {}) {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return res.json();
+    }
+
+    function stopTimers() {
+      if (uiState.timerId) {
+        clearTimeout(uiState.timerId);
+        uiState.timerId = null;
+      }
+      uiState.gaRunning = false;
+    }
+
+    function applySnapshot(snapshot, snapToTraceEnd = false) {
+      uiState.snapshot = snapshot;
+      const baseLen = snapshot.base.trace.length;
+      const erlLen = snapshot.erl.trace.length;
+      if (snapToTraceEnd) {
+        uiState.baseAnimStep = Math.max(0, baseLen - 1);
+        uiState.erlAnimStep = Math.max(0, erlLen - 1);
+      } else {
+        uiState.baseAnimStep = 0;
+        uiState.erlAnimStep = 0;
+      }
+
+      const cfg = snapshot.config_summary;
+      el.pyConfigBadge.textContent = `Python Motoru | γ=${cfg.gamma} | kayma=${Math.round(cfg.slip_prob * 100)}%`;
+      el.gaMetaSubtitle.textContent = `${cfg.pop_size} Birey × ${cfg.generations} Nesil`;
+      el.gaGenBadge.textContent = `Nesil ${snapshot.ga_history.length}/${cfg.generations}`;
+
+      if (snapshot.evolved_chromosome) {
+        const ec = snapshot.evolved_chromosome;
+        el.erlSubtitle.textContent = `Evrimleşti: α=${ec.alpha.toFixed(2)}, ε-decay=${ec.eps_decay.toFixed(3)}, w_hedef=${ec.w_goal.toFixed(1)}`;
+      } else {
+        el.erlSubtitle.textContent = 'Henüz evrimleştirilmedi';
+      }
+
+      updateAgentCard(snapshot.base, el.baseRefs);
+      updateAgentCard(snapshot.erl, el.erlRefs);
+      renderGeneBars(snapshot);
+      renderGaTable(snapshot);
+      drawAll();
+    }
+
+    function updateAgentCard(agent, refs) {
+      refs.ep.textContent = `${agent.ep} / ${agent.max_episodes}`;
+      refs.win.textContent = `${agent.win_rate.toFixed(1)}%`;
+      refs.ret.textContent = agent.last_return === null ? '-' : agent.last_return.toFixed(0);
+      refs.steps.textContent = agent.last_steps === null ? '-' : String(agent.last_steps);
+      refs.eps.textContent = agent.eps.toFixed(2);
+      refs.badge.textContent = agent.badge;
+    }
+
+    function renderGeneBars(snapshot) {
+      const target = snapshot.evolved_chromosome || snapshot.base.chromosome;
+      el.geneBars.innerHTML = snapshot.gene_meta.map((meta) => {
+        const val = target[meta.key];
+        const pct = Math.max(0, Math.min(100, ((val - meta.min) / (meta.max - meta.min)) * 100));
+        const digits = meta.key === 'eps_decay' ? 3 : 2;
+        return `
+          <div class="gene-bar-wrap">
+            <div class="gene-bar-head">
+              <span style="color:var(--muted)">${meta.label}</span>
+              <span style="font-family:monospace">${val.toFixed(digits)}</span>
+            </div>
+            <div class="gene-track"><div class="gene-fill" style="width:${pct.toFixed(1)}%"></div></div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderGaTable(snapshot) {
+      const hist = snapshot.ga_history;
+      if (!hist.length) {
+        el.gaTableWrap.innerHTML = '<div class="ga-table-empty">Nesil sonuçları için <strong>1. Evrimi Çalıştır (GA)</strong> butonuna basın.</div>';
+        return;
+      }
+      let bestGen = hist[0].gen;
+      let bestVal = hist[0].best;
+      for (const row of hist) {
+        if (row.best > bestVal) {
+          bestVal = row.best;
+          bestGen = row.gen;
+        }
+      }
+      const rowsHtml = hist.map((row) => {
+        const isBest = row.gen === bestGen;
+        return `<tr class="${isBest ? 'best-row' : ''}"><td>Nesil ${row.gen}${isBest ? ' ★' : ''}</td><td>${row.best.toFixed(1)}</td><td>${row.mean.toFixed(1)}</td></tr>`;
+      }).join('');
+      el.gaTableWrap.innerHTML = `<table class="ga-table"><thead><tr><th>Nesil</th><th>En İyi Aday</th><th>Popülasyon Ort.</th></tr></thead><tbody>${rowsHtml}</tbody></table>`;
+    }
+
+    function drawGrid(canvas, agent, animStep, isErl) {
+      if (!uiState.snapshot) return;
+      const grid = uiState.snapshot.grid;
+      const overlay = el.overlaySelect.value;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      const cell = W / 9;
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = COLORS.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const phiMin = Math.min(...agent.potential_values);
+      const phiMax = Math.max(...agent.potential_values);
+      const qMin = Math.min(...agent.max_q_values);
+      const qMax = Math.max(...agent.max_q_values);
+
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const idx = r * 9 + c;
+          const x = c * cell;
+          const y = r * cell;
+          const ch = grid[r][c];
+
+          if (ch === '#') {
+            ctx.fillStyle = 'rgba(148,163,184,0.35)';
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+          } else if (ch === 'G') {
+            ctx.fillStyle = 'rgba(34,197,94,0.25)';
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+          } else if (ch === 'X') {
+            ctx.fillStyle = 'rgba(239,68,68,0.25)';
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+          } else if (overlay === 'potential' && isErl && phiMax > phiMin + 1e-6) {
+            const norm = (agent.potential_values[idx] - phiMin) / (phiMax - phiMin);
+            ctx.fillStyle = COLORS.chart2;
+            ctx.globalAlpha = 0.05 + norm * 0.35;
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+            ctx.globalAlpha = 1;
+          } else if (overlay === 'qheat' && qMax > qMin + 1e-6) {
+            const norm = (agent.max_q_values[idx] - qMin) / (qMax - qMin);
+            ctx.fillStyle = isErl ? COLORS.chart2 : COLORS.chart1;
+            ctx.globalAlpha = 0.05 + norm * 0.35;
+            ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+            ctx.globalAlpha = 1;
+          }
+
+          ctx.strokeStyle = COLORS.border;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          if (ch === 'G') {
+            ctx.fillStyle = COLORS.success;
+            ctx.font = 'bold 14px sans-serif';
+            ctx.fillText('G', x + cell / 2, y + cell / 2);
+          } else if (ch === 'X') {
+            ctx.fillStyle = COLORS.error;
+            ctx.font = 'bold 14px sans-serif';
+            ctx.fillText('X', x + cell / 2, y + cell / 2);
+          } else if (ch === 'S') {
+            ctx.fillStyle = COLORS.chart1;
+            ctx.font = 'bold 12px sans-serif';
+            ctx.fillText('S', x + cell / 2, y + cell / 2);
+          } else if (ch !== '#' && overlay === 'policy' && agent.policy_arrows[idx]) {
+            ctx.fillStyle = isErl ? COLORS.chart2 : COLORS.chart1;
+            ctx.globalAlpha = 0.8;
+            ctx.font = 'bold 15px sans-serif';
+            ctx.fillText(agent.policy_arrows[idx], x + cell / 2, y + cell / 2);
+            ctx.globalAlpha = 1;
+          } else if (ch !== '#' && overlay === 'potential') {
+            ctx.fillStyle = COLORS.muted;
+            ctx.font = '10px monospace';
+            ctx.fillText(agent.potential_values[idx].toFixed(1), x + cell / 2, y + cell / 2);
+          }
+        }
+      }
+
+      if (agent.trace && agent.trace.length > 0) {
+        const endIdx = Math.min(animStep, agent.trace.length - 1);
+        ctx.beginPath();
+        for (let i = 0; i <= endIdx; i++) {
+          const px = agent.trace[i].col * cell + cell / 2;
+          const py = agent.trace[i].row * cell + cell / 2;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = isErl ? COLORS.chart2 : COLORS.chart1;
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.55;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        const cur = agent.trace[endIdx];
+        ctx.beginPath();
+        ctx.arc(cur.col * cell + cell / 2, cur.row * cell + cell / 2, cell * 0.28, 0, Math.PI * 2);
+        ctx.fillStyle = isErl ? COLORS.chart2 : COLORS.chart1;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = COLORS.fg;
+        ctx.stroke();
+      }
+    }
+
+    function movingAverage(arr, win = 10) {
+      return arr.map((_, i) => {
+        const s = Math.max(0, i - win + 1);
+        let sum = 0;
+        for (let j = s; j <= i; j++) sum += arr[j];
+        return sum / (i - s + 1);
+      });
+    }
+
+    function drawCurveChart() {
+      if (!uiState.snapshot) return;
+      const canvas = el.canvasCurve;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      const maxEp = uiState.snapshot.config_summary.max_episodes;
+      const pad = { l: 44, r: 16, t: 14, b: 26 };
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = COLORS.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const mapX = (ep) => pad.l + (ep / maxEp) * (W - pad.l - pad.r);
+      const mapY = (v) => pad.t + (1 - (Math.max(-100, Math.min(100, v)) + 100) / 200) * (H - pad.t - pad.b);
+
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      for (const yv of [-80, -40, 0, 40, 80]) {
+        const y = mapY(yv);
+        ctx.strokeStyle = COLORS.border;
+        ctx.lineWidth = yv === 0 ? 1.4 : 0.7;
+        ctx.beginPath();
+        ctx.moveTo(pad.l, y);
+        ctx.lineTo(W - pad.r, y);
+        ctx.stroke();
+        ctx.fillStyle = COLORS.muted;
+        ctx.fillText(String(yv), pad.l - 6, y);
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (const xv of [0, 35, 70, 105, 140]) {
+        ctx.fillStyle = COLORS.muted;
+        ctx.fillText(String(xv), mapX(xv), H - pad.b + 6);
+      }
+
+      const drawSeries = (ret, color) => {
+        if (!ret.length) return;
+        const ma = movingAverage(ret, 10);
+        ctx.beginPath();
+        ma.forEach((v, i) => {
+          const x = mapX(i + 1);
+          const y = mapY(v);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      };
+
+      drawSeries(uiState.snapshot.base.returns, COLORS.chart1);
+      drawSeries(uiState.snapshot.erl.returns, COLORS.chart2);
+    }
+
+    function drawGaChart() {
+      if (!uiState.snapshot) return;
+      const hist = uiState.snapshot.ga_history;
+      const totalGens = uiState.snapshot.config_summary.generations;
+      const canvas = el.canvasGa;
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      const pad = { l: 38, r: 14, t: 22, b: 22 };
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = COLORS.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      if (!hist.length) {
+        ctx.fillStyle = COLORS.muted;
+        ctx.font = '11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Henüz evrim çalıştırılmadı', W / 2, H / 2);
+        return;
+      }
+
+      let minV = Infinity;
+      let maxV = -Infinity;
+      for (const h of hist) {
+        minV = Math.min(minV, h.mean, h.best);
+        maxV = Math.max(maxV, h.mean, h.best);
+      }
+      if (maxV - minV < 10) { maxV += 10; minV -= 10; }
+
+      const mapX = (g) => pad.l + ((g - 1) / Math.max(1, totalGens - 1)) * (W - pad.l - pad.r);
+      const mapY = (v) => pad.t + (1 - (v - minV) / (maxV - minV)) * (H - pad.t - pad.b);
+
+      ctx.strokeStyle = COLORS.border;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, pad.t);
+      ctx.lineTo(pad.l, H - pad.b);
+      ctx.lineTo(W - pad.r, H - pad.b);
+      ctx.stroke();
+
+      ctx.fillStyle = COLORS.muted;
+      ctx.font = '10px monospace';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(maxV.toFixed(0), pad.l - 4, pad.t + 4);
+      ctx.fillText(minV.toFixed(0), pad.l - 4, H - pad.b);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let g = 1; g <= totalGens; g++) {
+        ctx.fillStyle = COLORS.muted;
+        ctx.fillText(`N${g}`, mapX(g), H - pad.b + 5);
+      }
+
+      ctx.beginPath();
+      ctx.setLineDash([4, 3]);
+      hist.forEach((h, i) => {
+        const x = mapX(h.gen);
+        const y = mapY(h.mean);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = COLORS.muted;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      hist.forEach((h) => {
+        ctx.beginPath();
+        ctx.arc(mapX(h.gen), mapY(h.mean), 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = COLORS.muted;
+        ctx.fill();
+      });
+
+      ctx.beginPath();
+      hist.forEach((h, i) => {
+        const x = mapX(h.gen);
+        const y = mapY(h.best);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = COLORS.chart2;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      hist.forEach((h) => {
+        ctx.beginPath();
+        ctx.arc(mapX(h.gen), mapY(h.best), 3, 0, Math.PI * 2);
+        ctx.fillStyle = COLORS.chart2;
+        ctx.fill();
+      });
+
+      ctx.font = '10px sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = COLORS.chart2; ctx.fillRect(W - 118, 7, 10, 3);
+      ctx.fillStyle = COLORS.fg; ctx.fillText('En İyi', W - 104, 8);
+      ctx.fillStyle = COLORS.muted; ctx.fillRect(W - 60, 7, 10, 3);
+      ctx.fillText('Ort.', W - 46, 8);
+    }
+
+    function drawAll() {
+      if (!uiState.snapshot) return;
+      drawGrid(el.canvasBase, uiState.snapshot.base, uiState.baseAnimStep, false);
+      drawGrid(el.canvasErl, uiState.snapshot.erl, uiState.erlAnimStep, true);
+      drawCurveChart();
+      drawGaChart();
+    }
+
+    async function startEvolution(autoRaceAfter = false) {
+      stopTimers();
+      uiState.raceRunning = false;
+      uiState.gaRunning = true;
+      el.btnEvolve.disabled = true;
+      el.btnRace.disabled = true;
+
+      const initSnap = await apiPost('/api/evolve-init');
+      applySnapshot(initSnap, true);
+
+      async function nextGeneration() {
+        if (!uiState.gaRunning) return;
+        const snap = await apiPost('/api/evolve-step');
+        applySnapshot(snap, true);
+        const last = snap.last_generation;
+        const total = snap.config_summary.generations;
+        el.narrationText.innerHTML = `<strong>Python GA Aşaması (Nesil ${last.gen}/${total}):</strong> En iyi aday fitness=${last.best.toFixed(1)}, popülasyon ortalaması=${last.mean.toFixed(1)}.`;
+
+        if (!snap.evolution_done) {
+          uiState.timerId = setTimeout(nextGeneration, autoRaceAfter ? 40 : 420);
+        } else {
+          uiState.gaRunning = false;
+          el.btnEvolve.disabled = false;
+          el.btnRace.disabled = false;
+          el.narrationText.innerHTML = `<strong>Evrim Tamamlandı!</strong> En yüksek skor <strong>Nesil ${snap.best_generation}</strong>'de (fitness=${snap.best_fitness.toFixed(1)}) bulundu. Tüm nesilleri sağ alttaki tabloda görebilir, <strong>"2. Yan Yana Yarıştır"</strong> ile yarışı başlatabilirsiniz.`;
+          if (autoRaceAfter) startRace();
+        }
+      }
+
+      nextGeneration();
+    }
+
+    async function startRace() {
+      if (!uiState.snapshot || !uiState.snapshot.evolved_chromosome) {
+        startEvolution(true);
+        return;
+      }
+      if (uiState.snapshot.base.ep >= uiState.snapshot.config_summary.max_episodes) {
+        const resetSnap = await apiPost('/api/reset', { map_key: el.mapSelect.value, keep_evolution: true });
+        applySnapshot(resetSnap, true);
+      }
+      stopTimers();
+      uiState.raceRunning = true;
+      uiState.paused = false;
+      el.btnPause.disabled = false;
+      el.btnPause.textContent = 'Duraklat';
+      scheduleRaceTick();
+    }
+
+    async function scheduleRaceTick() {
+      if (!uiState.raceRunning || uiState.paused || !uiState.snapshot) return;
+      const speed = el.speedSelect.value;
+
+      if (speed === 'fast') {
+        const snap = await apiPost('/api/step-episode', { count: 2 });
+        applySnapshot(snap, true);
+        if (snap.race_finished) {
+          finishRaceBanner(snap);
+          return;
+        }
+        uiState.timerId = setTimeout(scheduleRaceTick, 45);
+      } else {
+        const baseDone = uiState.baseAnimStep >= uiState.snapshot.base.trace.length - 1;
+        const erlDone = uiState.erlAnimStep >= uiState.snapshot.erl.trace.length - 1;
+        if (uiState.snapshot.base.ep === 0 || (baseDone && erlDone)) {
+          const snap = await apiPost('/api/step-episode', { count: 1 });
+          applySnapshot(snap, false);
+          if (snap.race_finished) {
+            applySnapshot(snap, true);
+            finishRaceBanner(snap);
+            return;
+          }
+        } else {
+          if (!baseDone) uiState.baseAnimStep++;
+          if (!erlDone) uiState.erlAnimStep++;
+          drawGrid(el.canvasBase, uiState.snapshot.base, uiState.baseAnimStep, false);
+          drawGrid(el.canvasErl, uiState.snapshot.erl, uiState.erlAnimStep, true);
+        }
+        uiState.timerId = setTimeout(scheduleRaceTick, speed === 'slow' ? 75 : 22);
+      }
+    }
+
+    function finishRaceBanner(snap) {
+      uiState.raceRunning = false;
+      el.btnPause.disabled = true;
+      el.narrationText.innerHTML = `<strong>140 Bölümlük Yarış Tamamlandı!</strong> Standart: <strong>%${snap.base.win_rate.toFixed(1)}</strong> başarı | Evrimsel (ERL): <strong>%${snap.erl.win_rate.toFixed(1)}</strong> başarı.`;
+    }
+
+    el.btnEvolve.addEventListener('click', () => startEvolution(false));
+    el.btnRace.addEventListener('click', () => startRace());
+    el.btnPause.addEventListener('click', () => {
+      uiState.paused = !uiState.paused;
+      el.btnPause.textContent = uiState.paused ? 'Devam Et' : 'Duraklat';
+      if (!uiState.paused) scheduleRaceTick();
+    });
+    el.btnStepEp.addEventListener('click', async () => {
+      if (!uiState.snapshot || !uiState.snapshot.evolved_chromosome) {
+        startEvolution(false);
+        return;
+      }
+      stopTimers();
+      uiState.raceRunning = false;
+      el.btnPause.disabled = true;
+      const snap = await apiPost('/api/step-episode', { count: 1 });
+      applySnapshot(snap, true);
+      if (snap.race_finished) finishRaceBanner(snap);
+    });
+    el.btnReset.addEventListener('click', async () => {
+      stopTimers();
+      uiState.raceRunning = false;
+      el.btnPause.disabled = true;
+      const snap = await apiPost('/api/reset', { map_key: el.mapSelect.value, keep_evolution: true });
+      applySnapshot(snap, true);
+    });
+    el.mapSelect.addEventListener('change', async () => {
+      stopTimers();
+      uiState.raceRunning = false;
+      el.btnPause.disabled = true;
+      const snap = await apiPost('/api/reset', { map_key: el.mapSelect.value, keep_evolution: true });
+      applySnapshot(snap, true);
+    });
+    el.overlaySelect.addEventListener('change', drawAll);
+
+    apiGet('/api/state').then((snap) => applySnapshot(snap, true));
+  </script>
+</body>
+</html>
