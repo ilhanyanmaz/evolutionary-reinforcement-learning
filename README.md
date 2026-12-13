@@ -1,6 +1,6 @@
 # Evrimsel Pekiştirmeli Öğrenme (ERL) — Modüler Python Projesi
 
-**Ders:** Yapay Zeka Uzman Sistemler (Öğr. Üyesi: Alp Sardağ)  
+**Ders:** Yapay Zeka Uzman Sistemleri  
 **Proje:** AIMA Project 08 — *Evolutionary Reinforcement Learning (MDP + Q-Learning + GA)*  
 **Ekip:** Ram İsmail, Muhammed Ay, İlhan Yanmaz, Obada Alkhourani
 
