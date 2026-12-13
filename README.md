@@ -8,6 +8,14 @@ Bu proje **yalnızca Python Standart Kütüphanesi** (`python >= 3.10`, sıfır 
 
 ---
 
+## Canlı Simülatör Görünümü
+
+![Evrimsel Pekiştirmeli Öğrenme (Python ERL) Canlı Simülatör Demosu](docs/demo_screenshot.png)
+
+*`server.py` çalıştırıldığında `http://127.0.0.1:8000` adresinde açılan canlı arayüz: solda **Standart Q-Learning (%37.1 başarı)**, sağda **Evrimsel Q-Learning (%84.3 başarı)**, alt solda canlı öğrenme eğrisi ve alt sağda 5 gen çubuğuyla birlikte 8 nesillik Genetik Algoritma tablosu görülmektedir.*
+
+---
+
 ## 1. Proje Yapısı ve 4 Kişilik Ekip Görev Dağılımı
 
 | Dosya | Sorumluluk / Modül | Önerilen Ekip Sorumlusu |
