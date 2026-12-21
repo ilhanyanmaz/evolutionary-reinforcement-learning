@@ -2,11 +2,11 @@
 
 **Ders:** Yapay Zeka Uzman Sistemleri  
 **Proje:** AIMA Project 08 — *Evolutionary Reinforcement Learning (MDP + Q-Learning + GA)*  
-**Ekip:** Ram İsmail, Muhammed Ay, İlhan Yanmaz, Obada Alkhourani
+**Ekip:** Ram İsmail, Muhammet Ay, İlhan Yanmaz, Obada Alghourani
 
 Bu proje **yalnızca Python Standart Kütüphanesi** (`python >= 3.10`, sıfır harici `pip` bağımlılığı) kullanılarak yazılmıştır. Tüm sabitler tek merkezden yönetilir, her modül ayrıştırılmıştır ve sunumda hocanın *"Şu kısmı değiştirirsek ne olur?"* sorularına doğrudan cevap verecek şekilde kapsamlı Türkçe yorumlarla (`comment`) belgelenmiştir.
 
----
+--- 
 
 ## Canlı Simülatör Görünümü
 
