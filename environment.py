@@ -1,19 +1,8 @@
 """
-Modül 1: 9x9 GridWorld MDP (Markov Karar Süreci) Ortamı
-=======================================================
-
-AIMA Kitabı Bağlantısı: Bölüm 17 (MDP) ve Bölüm 22 (Reinforcement Learning).
-
-Bu modül ajanın içinde yaşadığı dünyayı tanımlar:
-- Durum Uzayı (State Space): 9 x 9 = 81 karelik ızgara.
-- Aksiyon Uzayı (Action Space): Yukarı, Sağ, Aşağı, Sol (4 yön).
-- Geçiş Modeli P(s'|s,a): %8 kayma olasılığı (slip_prob) nedeniyle stokastiktir.
-- Ödül Fonksiyonu R(s,a,s'): Hedef +100, Tuzak -35, Normal adım -1.
-
-ÖNEMLİ TASARIM DETAYI:
-Evrimsel ajanın hiç görmediği bir haritada da çalışabilmesi (genelleme) için
-burada ham (x, y) koordinatları yerine tüm haritalarda geçerli olan 3 normalize
-özellik hesaplanır: `goal_prox`, `trap_safety` ve `openness`.
+9x9 GridWorld MDP ortamı.
+Durum uzayı 81 kareden oluşur; aksiyonlar 4 yöndür ve slip_prob olasılığıyla
+dik açılı kayma olur. Ödül şekillendirme için koordinattan bağımsız 3 durum
+özelliği (goal_prox, trap_safety, openness) hesaplanır.
 """
 
 from collections import deque
@@ -94,20 +83,18 @@ class GridWorldEnv:
         if self.start is None or self.goal is None:
             raise ValueError(f"Haritada 'S' veya 'G' eksik: {map_key}")
 
-        # Haritanın tuzaklara basmadan gerçekten çözülebilir olduğunu garantiler.
+        # Haritanın tuzaklara basmadan çözülebilir olduğunu kontrol et
         self.shortest_path_len: int = self.compute_shortest_path_bfs()
         if self.shortest_path_len == -1:
             raise ValueError(f"Harita çözülebilir değil (S -> G yolu yok): {map_key}")
 
-        # Reward Shaping (içsel pusula) için her karenin özelliklerini önceden hesapla.
+        # Reward shaping için durum özelliklerini hazırla
         self.goal_prox: List[float] = [0.0] * self.num_states
         self.trap_safety: List[float] = [0.0] * self.num_states
         self.openness: List[float] = [0.0] * self.num_states
         self._precompute_state_features()
 
-        # Performans optimizasyonu: Duvar/hedef/tuzak konumları sabit olduğu için
-        # her (durum, gerçek_aksiyon) çiftinin sonucu tek seferde önceden hesaplanır.
-        # Böylece milyonlarca RL adımında tekrar tekrar koordinat/duvar hesabı yapılmaz.
+        # Sabit harita geçişlerini önceden tabloya al (eğitim döngüsünü hızlandırır)
         self._move_table: List[List[Tuple[int, float, bool, bool, bool]]] = []
         self._precompute_transitions()
 
@@ -157,14 +144,9 @@ class GridWorldEnv:
 
     def _precompute_state_features(self) -> None:
         """
-        Her kare için haritadan bağımsız 3 normalize özellik [0.0, 1.0] üretir:
-        1. goal_prox: Hedefe Manhattan mesafesi kısaldıkça 1.0'a yaklaşır.
-        2. trap_safety: En yakın tuzağa 3+ adım uzaksa 1.0, hemen dibindeyse küçülür.
-        3. openness: Komşudaki duvar/tuzak olmayan güvenli çıkış sayısının oranı.
-
-        Neden koordinat (row, col) kullanmıyoruz?
-        Çünkü koordinat kullanırsak ajan haritayı ezberler; bu 3 özellik sayesinde
-        hiç görmediği 'test_heldout' haritasında bile pusulası doğru çalışır.
+        Her kare için [0, 1] aralığında 3 özellik hesaplar:
+        goal_prox (hedefe yakınlık), trap_safety (tuzağa mesafe) ve openness (açık komşu oranı).
+        Ham koordinat yerine bu özellikler kullanıldığı için ağırlıklar yeni haritalara da taşınır.
         """
         assert self.goal is not None
         max_manhattan = (self.rows - 1) + (self.cols - 1)
@@ -174,7 +156,7 @@ class GridWorldEnv:
                 state = self.state_index(row, col)
                 cell_char = self.cell_at(row, col)
 
-                # Duvar ve terminal durumlar (G, X) için özellikler 0 bırakılır.
+                # Duvar ve terminal karelerde özellikler 0 kalır
                 if cell_char in ("#", "G", "X"):
                     continue
 
@@ -229,20 +211,14 @@ class GridWorldEnv:
     def step_fast(
         self, state: int, action: int, rng: random.Random
     ) -> Tuple[int, float, bool, bool, bool]:
-        """
-        Hızlı deney modu için nesne (Transition) oluşturmadan doğrudan geçiş demeti döndürür:
-        (next_state, reward, done, reached_goal, hit_trap).
-        """
+        """Deney döngüsü için Transition nesnesi üretmeden geçiş döndürür."""
         actual_action = action
         if self.slip_prob > 0.0 and rng.random() < self.slip_prob:
             actual_action = (action + 1) % 4 if rng.random() < 0.5 else (action + 3) % 4
         return self._move_table[state][actual_action]
 
     def step(self, state: int, action: int, rng: random.Random) -> Transition:
-        """
-        Verilen durumda seçilen aksiyonu uygular ve bir sonraki durumu döndürür.
-        %8 kayma olasılığı (slip_prob) nedeniyle niyet edilen yön dik açılı yöne sapabilir.
-        """
+        """Tek bir adım uygular; slip_prob ihtimaliyle dik açılı yöne sapabilir."""
         row, col = self.coords(state)
         if self.is_terminal(row, col):
             next_state, reward, done, reached_goal, hit_trap = self._move_table[state][action]
@@ -252,7 +228,7 @@ class GridWorldEnv:
         slipped = False
         if self.slip_prob > 0.0 and rng.random() < self.slip_prob:
             slipped = True
-            # Saat yönünde (+1) veya saat yönünün tersinde (+3) dik açılı kayma:
+            # Saat yönü (+1) veya tersi (+3) dik açılı kayma
             actual_action = (action + 1) % 4 if rng.random() < 0.5 else (action + 3) % 4
 
         next_state, reward, done, reached_goal, hit_trap = self._move_table[state][actual_action]
