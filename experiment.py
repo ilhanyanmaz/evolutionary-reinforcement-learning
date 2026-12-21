@@ -21,7 +21,7 @@ from pathlib import Path
 import random
 import sys
 import time
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from config import (
     BASELINE_PARAMS,
@@ -138,10 +138,19 @@ def run_single_seed(seed_index: int) -> Dict[str, Any]:
     train_maze = GridWorldEnv("train_maze")
     train_gauntlet = GridWorldEnv("train_gauntlet")
     test_heldout = GridWorldEnv("test_heldout")
+    search_maps = [train_maze, train_gauntlet]
+
+    def search_cost(result: Any) -> int:
+        # Eski GA sürümünde her aday her haritada iki seed ile denenir.
+        fields = result if isinstance(result, dict) else vars(result)
+        if "total_episodes" in fields:
+            return int(fields["total_episodes"])
+        return int(fields["evaluations"]) * len(search_maps) * 2 * GA_EVAL_EPISODES
+
     seed = 500 + seed_index * 37
     per_seed: Dict[str, Any] = {"seed_index": seed_index, "seed": seed, "methods": {}}
 
-    def pack(train_res: TrainingResult, test_res: TrainingResult, search_ms: float, eval_ms: float, chrom: Chromosome) -> Dict[str, Any]:
+    def pack(train_res: TrainingResult, test_res: TrainingResult, search_ms: float, eval_ms: float, chrom: Chromosome, search_episodes: int) -> Dict[str, Any]:
         return {
             "train_mean_return": train_res.mean_return,
             "train_last20_return": train_res.last20_return,
@@ -151,6 +160,9 @@ def run_single_seed(seed_index: int) -> Dict[str, Any]:
             "test_last20_return": test_res.last20_return,
             "test_success_rate": test_res.success_rate * 100.0,
             "test_greedy_return": test_res.greedy_return,
+            "train_first_goal_episode": train_res.first_goal_episode,
+            "test_first_goal_episode": test_res.first_goal_episode,
+            "search_episodes": search_episodes,
             "search_time_ms": search_ms,
             "eval_time_ms": eval_ms,
             "chromosome": chrom.to_dict(),
@@ -163,12 +175,12 @@ def run_single_seed(seed_index: int) -> Dict[str, Any]:
     base_train = train_agent(train_maze, BASELINE_CHROMOSOME, MAX_EPISODES, random.Random(seed))
     base_test = train_agent(test_heldout, BASELINE_CHROMOSOME, MAX_EPISODES, random.Random(seed + 10000))
     t1 = time.perf_counter()
-    per_seed["methods"]["baseline"] = pack(base_train, base_test, 0.0, (t1 - t0) * 1000.0, BASELINE_CHROMOSOME)
+    per_seed["methods"]["baseline"] = pack(base_train, base_test, 0.0, (t1 - t0) * 1000.0, BASELINE_CHROMOSOME, 0)
 
     # 2. Eşit Bütçeli Rastgele Arama (12 * 8 = 96 aday)
     t0 = time.perf_counter()
     rand_res = run_random_search(
-        [train_maze, train_gauntlet],
+        search_maps,
         budget=POPULATION_SIZE * GENERATIONS,
         eval_episodes=GA_EVAL_EPISODES,
         seed=seed + 1,
@@ -178,12 +190,12 @@ def run_single_seed(seed_index: int) -> Dict[str, Any]:
     rand_train = train_agent(train_maze, rand_chrom, MAX_EPISODES, random.Random(seed))
     rand_test = train_agent(test_heldout, rand_chrom, MAX_EPISODES, random.Random(seed + 10000))
     t2 = time.perf_counter()
-    per_seed["methods"]["random"] = pack(rand_train, rand_test, (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, rand_chrom)
+    per_seed["methods"]["random"] = pack(rand_train, rand_test, (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, rand_chrom, search_cost(rand_res))
 
     # 3. Ablation: Sadece GA Hiperparametre (w_goal=w_trap=w_open=0)
     t0 = time.perf_counter()
     abl_res = run_genetic_evolution(
-        [train_maze, train_gauntlet],
+        search_maps,
         pop_size=POPULATION_SIZE,
         generations=GENERATIONS,
         eval_episodes=GA_EVAL_EPISODES,
@@ -194,12 +206,12 @@ def run_single_seed(seed_index: int) -> Dict[str, Any]:
     abl_train = train_agent(train_maze, abl_res.best_chromosome, MAX_EPISODES, random.Random(seed))
     abl_test = train_agent(test_heldout, abl_res.best_chromosome, MAX_EPISODES, random.Random(seed + 10000))
     t2 = time.perf_counter()
-    per_seed["methods"]["ablation_hp"] = pack(abl_train, abl_test, (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, abl_res.best_chromosome)
+    per_seed["methods"]["ablation_hp"] = pack(abl_train, abl_test, (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, abl_res.best_chromosome, search_cost(abl_res))
 
     # 4. Tam ERL: GA Hiperparametre + Potential-Based Reward Shaping
     t0 = time.perf_counter()
     erl_res = run_genetic_evolution(
-        [train_maze, train_gauntlet],
+        search_maps,
         pop_size=POPULATION_SIZE,
         generations=GENERATIONS,
         eval_episodes=GA_EVAL_EPISODES,
@@ -210,7 +222,7 @@ def run_single_seed(seed_index: int) -> Dict[str, Any]:
     erl_train = train_agent(train_maze, erl_res.best_chromosome, MAX_EPISODES, random.Random(seed))
     erl_test = train_agent(test_heldout, erl_res.best_chromosome, MAX_EPISODES, random.Random(seed + 10000))
     t2 = time.perf_counter()
-    per_seed["methods"]["erl_full"] = pack(erl_train, erl_test, (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, erl_res.best_chromosome)
+    per_seed["methods"]["erl_full"] = pack(erl_train, erl_test, (t1 - t0) * 1000.0, (t2 - t1) * 1000.0, erl_res.best_chromosome, search_cost(erl_res))
 
     return per_seed
 
@@ -248,6 +260,9 @@ def main() -> None:
             "test_last20_return": [],
             "test_success_rate": [],
             "test_greedy_return": [],
+            "train_first_goal_episode": [],
+            "test_first_goal_episode": [],
+            "search_episodes": [],
             "search_time_ms": [],
             "eval_time_ms": [],
             "chromosomes": [],
@@ -283,6 +298,9 @@ def main() -> None:
                 "test_last20_return",
                 "test_success_rate",
                 "test_greedy_return",
+                "train_first_goal_episode",
+                "test_first_goal_episode",
+                "search_episodes",
                 "search_time_ms",
                 "eval_time_ms",
             ):
@@ -307,11 +325,15 @@ def main() -> None:
             "test_last20_return": summarize(r["test_last20_return"]),    # type: ignore[arg-type]
             "test_success_rate": summarize(r["test_success_rate"]),      # type: ignore[arg-type]
             "test_greedy_return": summarize(r["test_greedy_return"]),    # type: ignore[arg-type]
+            "train_first_goal_episode": summarize(r["train_first_goal_episode"]),
+            "test_first_goal_episode": summarize(r["test_first_goal_episode"]),
+            "search_episodes": summarize(r["search_episodes"]),
             "search_time_ms": summarize(r["search_time_ms"]),            # type: ignore[arg-type]
             "eval_time_ms": summarize(r["eval_time_ms"]),                # type: ignore[arg-type]
             "sample_chromosome": r["chromosomes"][0],
         }
 
+    print(f"İlk hedef ortalamasında hedefe ulaşamayan koşular {MAX_EPISODES + 1} sayılır.")
     print("=== EĞİTİM HARİTASI (Eğitim 1: Labirent) — 10 Seed Sonucu ===")
     for m in methods:
         s = summary[m["key"]]
@@ -320,7 +342,8 @@ def main() -> None:
         print(f"  Son 20 Ödül     : {format_stat(s['train_last20_return'])}")    # type: ignore[index]
         print(f"  Başarı Oranı %  : {format_stat(s['train_success_rate'])}%")    # type: ignore[index]
         print(f"  Greedy Test     : {format_stat(s['train_greedy_return'])}")    # type: ignore[index]
-        print(f"  Arama Maliyeti  : {s['search_time_ms']['mean']:.0f} ms")       # type: ignore[index]
+        print(f"  İlk hedef bölümü: {format_stat(s['train_first_goal_episode'])}")
+        print(f"  Arama maliyeti  : {s['search_episodes']['mean']:.0f} bölüm / {s['search_time_ms']['mean']:.0f} ms (seed başına)")
 
     print("\n=== GÖRÜLMEMİŞ TEST HARİTASI (Held-Out Generalization) — 10 Seed Sonucu ===")
     for m in methods:
@@ -330,12 +353,14 @@ def main() -> None:
         print(f"  Son 20 Ödül     : {format_stat(s['test_last20_return'])}")     # type: ignore[index]
         print(f"  Başarı Oranı %  : {format_stat(s['test_success_rate'])}%")     # type: ignore[index]
         print(f"  Greedy Test     : {format_stat(s['test_greedy_return'])}")     # type: ignore[index]
+        print(f"  İlk hedef bölümü: {format_stat(s['test_first_goal_episode'])}")
 
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "config": {
             "num_seeds": NUM_EXPERIMENT_SEEDS,
             "episodes": MAX_EPISODES,
+            "first_goal_if_unreached": MAX_EPISODES + 1,
             "pop_size": POPULATION_SIZE,
             "generations": GENERATIONS,
             "ga_eval_episodes": GA_EVAL_EPISODES,
