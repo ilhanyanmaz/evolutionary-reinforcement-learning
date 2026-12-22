@@ -67,6 +67,7 @@ class EvolutionResult:
     best_generation: int
     history: List[GenerationRecord]
     evaluations: int
+    total_episodes: int = 0
 
 
 def clamp_gene(gene_key: str, value: float) -> float:
@@ -218,6 +219,7 @@ class GeneticAlgorithmRunner:
         ]
         self.current_gen: int = 0
         self.evaluations: int = 0
+        self.total_episodes: int = 0
         self.history: List[GenerationRecord] = []
         self.best_overall: Optional[Individual] = None
         self.best_generation: int = 1
@@ -238,6 +240,8 @@ class GeneticAlgorithmRunner:
             ind.mean_return = metrics["mean_return"]
             ind.success_rate = metrics["success_rate"]
             self.evaluations += 1
+            # Her aday: eğitim haritası sayısı x eval_seed sayısı x eval_episodes
+            self.total_episodes += len(self.train_envs) * len(eval_seeds) * self.eval_episodes
 
         self.population.sort(key=lambda ind: ind.fitness, reverse=True)
         best_of_gen = self.population[0]
@@ -320,6 +324,7 @@ def run_genetic_evolution(
         best_generation=runner.best_generation,
         history=runner.history,
         evaluations=runner.evaluations,
+        total_episodes=runner.total_episodes,
     )
 
 
@@ -346,8 +351,10 @@ def run_random_search(
             best_chromosome = cand
 
     assert best_chromosome is not None
+    total_episodes = budget * len(train_envs) * len(eval_seeds) * eval_episodes
     return {
         "best_chromosome": best_chromosome,
         "best_fitness": best_fitness,
         "evaluations": budget,
+        "total_episodes": total_episodes,
     }
